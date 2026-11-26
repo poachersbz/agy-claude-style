@@ -186,24 +186,32 @@
     ensureSettingsSection();
   }
 
+  function setAttrIfChanged(el, name, val) {
+    if (el && el.getAttribute(name) !== val) el.setAttribute(name, val);
+  }
+
+  function removeAttrIfPresent(el, name) {
+    if (el && el.hasAttribute(name)) el.removeAttribute(name);
+  }
+
   function applyRootAttrs() {
     const html = document.documentElement;
     if (!html) return;
     const palette = cfg.palette === 'claude' ? 'claude' : cfg.palette === 'host' ? 'host' : 'obsidian';
     const lang = getLang();
-    html.setAttribute('data-ag-cs-style', '1');
-    html.setAttribute('data-ag-cs-palette', palette);
-    html.setAttribute('data-ag-cs-home', cfg.homeLayout === 'classic' ? 'classic' : cfg.homeLayout === 'off' ? 'off' : 'studio');
-    html.setAttribute('data-ag-cs-composer', cfg.composerRestyle === false ? 'off' : 'on');
-    html.setAttribute('data-ag-cs-logo-ink', cfg.logoInk === 'foreground' ? 'foreground' : 'accent');
-    html.setAttribute('data-ag-cs-sidebar', cfg.sidebarRestyle === false ? 'off' : 'on');
-    html.setAttribute('data-ag-cs-sidebar-compact', cfg.sidebarCompact === true ? 'on' : 'off');
-    html.setAttribute('data-ag-cs-hud-compact', cfg.hudCompact === true ? 'on' : 'off');
-    html.setAttribute('data-ag-cs-effort-accent', cfg.effortAccent === false ? 'off' : 'on');
-    html.setAttribute('data-ag-cs-lang', lang);
+    setAttrIfChanged(html, 'data-ag-cs-style', '1');
+    setAttrIfChanged(html, 'data-ag-cs-palette', palette);
+    setAttrIfChanged(html, 'data-ag-cs-home', cfg.homeLayout === 'classic' ? 'classic' : cfg.homeLayout === 'off' ? 'off' : 'studio');
+    setAttrIfChanged(html, 'data-ag-cs-composer', cfg.composerRestyle === false ? 'off' : 'on');
+    setAttrIfChanged(html, 'data-ag-cs-logo-ink', cfg.logoInk === 'foreground' ? 'foreground' : 'accent');
+    setAttrIfChanged(html, 'data-ag-cs-sidebar', cfg.sidebarRestyle === false ? 'off' : 'on');
+    setAttrIfChanged(html, 'data-ag-cs-sidebar-compact', cfg.sidebarCompact === true ? 'on' : 'off');
+    setAttrIfChanged(html, 'data-ag-cs-hud-compact', cfg.hudCompact === true ? 'on' : 'off');
+    setAttrIfChanged(html, 'data-ag-cs-effort-accent', cfg.effortAccent === false ? 'off' : 'on');
+    setAttrIfChanged(html, 'data-ag-cs-lang', lang);
     const isCjk = i18nCore && typeof i18nCore.isCjkLanguage === 'function' ? i18nCore.isCjkLanguage(lang) : isZh();
-    if (isCjk) html.setAttribute('data-ag-cs-cjk', '1');
-    else html.removeAttribute('data-ag-cs-cjk');
+    if (isCjk) setAttrIfChanged(html, 'data-ag-cs-cjk', '1');
+    else removeAttrIfPresent(html, 'data-ag-cs-cjk');
 
     const prevLang = lastAppliedLang;
     if (lang !== prevLang) {
@@ -222,7 +230,7 @@
     }
 
     const perfBd = cfg.performanceBackdrop === 'page' || cfg.performanceBackdrop === 'off' ? cfg.performanceBackdrop : 'card';
-    html.setAttribute('data-ag-cs-perf-backdrop', perfBd);
+    setAttrIfChanged(html, 'data-ag-cs-perf-backdrop', perfBd);
     if (perfBd !== 'page' || effortCore.normalizeEffortStyle(cfg.effortSliderStyle) !== 'liangwufeng') {
       unmountPerfBackdrop();
     }
@@ -2645,7 +2653,10 @@
   }
 
   // ── Per-Turn Token Badges (.ag-cs-turn-bar) & Surround HUD Bars ────────
+  let hasMountedTurnBadges = false;
   function clearTurnBadges() {
+    if (!hasMountedTurnBadges) return;
+    hasMountedTurnBadges = false;
     document.querySelectorAll('.ag-cs-turn-bar').forEach((n) => n.remove());
   }
 
@@ -2937,6 +2948,7 @@
         });
         host.appendChild(bar);
       }
+      hasMountedTurnBadges = true;
       activeSet.add(bar);
 
       const dSign = t.ctxDelta >= 0 ? '+' : '';
@@ -4499,7 +4511,9 @@
     for (const ed of editors) {
       const host = ed.parentElement;
       if (!host) continue;
-      host.setAttribute('data-ag-cs-caret-host', '1');
+      if (host.getAttribute('data-ag-cs-caret-host') !== '1') {
+        host.setAttribute('data-ag-cs-caret-host', '1');
+      }
       let caret = host.querySelector('.ag-cs-smooth-caret');
       if (!caret) {
         caret = document.createElement('div');
@@ -4510,10 +4524,16 @@
       }
 
       const isFocused = activeEl === ed || (activeEl && ed.contains && ed.contains(activeEl));
+      if (!isFocused) {
+        if (caret.hasAttribute('data-ag-cs-caret-visible')) caret.removeAttribute('data-ag-cs-caret-visible');
+        if (ed.hasAttribute('data-ag-cs-smooth-caret')) ed.removeAttribute('data-ag-cs-smooth-caret');
+        continue;
+      }
+
       const measured = measureEditorCaretBox(ed);
       if (!measured || !measured.collapsed) {
-        caret.removeAttribute('data-ag-cs-caret-visible');
-        ed.removeAttribute('data-ag-cs-smooth-caret');
+        if (caret.hasAttribute('data-ag-cs-caret-visible')) caret.removeAttribute('data-ag-cs-caret-visible');
+        if (ed.hasAttribute('data-ag-cs-smooth-caret')) ed.removeAttribute('data-ag-cs-smooth-caret');
         continue;
       }
 
@@ -4526,37 +4546,37 @@
       const isNowEmpty = cleanText.length === 0 && ed.querySelectorAll('p, div').length <= 1;
       const prev = caretPrevState.get(caret);
       const clearedToEmpty = Boolean(prev && prev.empty === false && isNowEmpty);
+      const posChanged = !prev || prev.x !== x || prev.y !== y || prev.h !== h;
 
       if ((isFocused && !wasVisible) || clearedToEmpty) {
-        caret.style.transition = 'none';
+        if (posChanged) {
+          caret.style.transition = 'none';
+          caret.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+          if (!prev || prev.h !== h) caret.style.height = `${h}px`;
+          void caret.offsetWidth;
+          caret.style.transition = '';
+        }
+      } else if (posChanged) {
         caret.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-        caret.style.height = `${h}px`;
-        void caret.offsetWidth;
-        caret.style.transition = '';
-      } else {
-        caret.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-        caret.style.height = `${h}px`;
+        if (!prev || prev.h !== h) caret.style.height = `${h}px`;
       }
       caretPrevState.set(caret, { x, y, h, empty: isNowEmpty });
 
-      if (isFocused) {
-        caret.setAttribute('data-ag-cs-caret-visible', '1');
-        ed.setAttribute('data-ag-cs-smooth-caret', '1');
-        if (isTypingEvent) {
+      if (!wasVisible) caret.setAttribute('data-ag-cs-caret-visible', '1');
+      if (ed.getAttribute('data-ag-cs-smooth-caret') !== '1') ed.setAttribute('data-ag-cs-smooth-caret', '1');
+      if (isTypingEvent) {
+        if (caret.getAttribute('data-ag-cs-caret-typing') !== '1') {
           caret.setAttribute('data-ag-cs-caret-typing', '1');
-          if (caretTypingTimer) clearTimeout(caretTypingTimer);
-          caretTypingTimer = setTimeout(() => {
-            caretTypingTimer = null;
-            if (caret.isConnected) caret.removeAttribute('data-ag-cs-caret-typing');
-          }, 420);
-        } else if (prev && (prev.x !== x || prev.y !== y) && typeof caret.getAnimations === 'function') {
-          for (const anim of caret.getAnimations()) {
-            if (anim && anim.animationName === 'ag-cs-caret-blink') anim.currentTime = 0;
-          }
         }
-      } else {
-        caret.removeAttribute('data-ag-cs-caret-visible');
-        ed.removeAttribute('data-ag-cs-smooth-caret');
+        if (caretTypingTimer) clearTimeout(caretTypingTimer);
+        caretTypingTimer = setTimeout(() => {
+          caretTypingTimer = null;
+          if (caret.isConnected) caret.removeAttribute('data-ag-cs-caret-typing');
+        }, 420);
+      } else if (prev && (prev.x !== x || prev.y !== y) && typeof caret.getAnimations === 'function') {
+        for (const anim of caret.getAnimations()) {
+          if (anim && anim.animationName === 'ag-cs-caret-blink') anim.currentTime = 0;
+        }
       }
     }
   }
@@ -5547,6 +5567,14 @@
 
   function onDocCaretEvent(ev) {
     const type = ev?.type || '';
+    const inInput = Boolean(
+      (ev?.target?.closest && ev.target.closest('[data-testid="agent-input-box"]')) ||
+        (document.activeElement?.closest && document.activeElement.closest('[data-testid="agent-input-box"]'))
+    );
+    if (type === 'scroll' && !inInput) return;
+    if (type === 'selectionchange' && !inInput && !document.querySelector('.ag-cs-smooth-caret[data-ag-cs-caret-visible="1"]')) {
+      return;
+    }
     const isTyping = type === 'input' || type === 'keyup' || type === 'compositionupdate' || type === 'compositionend';
     const immediate = type === 'focusin' || type === 'mouseup' || type === 'transitionend';
     queueSmoothCaret(isTyping, immediate);
@@ -5602,6 +5630,7 @@
   }
 
   let charDataThrottleTimer = null;
+  let mutationThrottleTimer = null;
   const observer = new MutationObserver((mutations) => {
     if (mutations.length === 0 || mutations.every(isIgnorableMutation)) return;
     const onlyCharData = mutations.every((m) => isIgnorableMutation(m) || m.type === 'characterData');
@@ -5614,7 +5643,12 @@
       }
       return;
     }
-    scheduleSync();
+    if (!mutationThrottleTimer) {
+      mutationThrottleTimer = setTimeout(() => {
+        mutationThrottleTimer = null;
+        if (!destroyed) scheduleSync();
+      }, 90);
+    }
   });
 
   const DOC_LISTENERS = [
@@ -5648,6 +5682,10 @@
     if (charDataThrottleTimer) {
       clearTimeout(charDataThrottleTimer);
       charDataThrottleTimer = null;
+    }
+    if (mutationThrottleTimer) {
+      clearTimeout(mutationThrottleTimer);
+      mutationThrottleTimer = null;
     }
     if (storeDebounce) {
       clearTimeout(storeDebounce);
