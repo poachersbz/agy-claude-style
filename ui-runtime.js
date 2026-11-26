@@ -1927,33 +1927,68 @@
       `;
     } else if (activeHudTab === 'quotas') {
       const groups = Array.isArray(cachedQuotaData?.groups) ? cachedQuotaData.groups : [];
+      const activeGroup =
+        (activeQuota && groups.find((g) => g.groupName === activeQuota.groupName)) ||
+        groups[0] ||
+        null;
+      const findBucket = (list, re, exclude) =>
+        (Array.isArray(list) ? list : []).find(
+          (b) => b && b !== exclude && (re.test(b.window || '') || re.test(b.name || '') || re.test(b.id || ''))
+        ) || null;
+      const b5h = activeGroup
+        ? activeGroup.b5h || findBucket(activeGroup.buckets, /5h|five\s*hour/i, null)
+        : null;
+      const bWeek = activeGroup
+        ? findBucket(activeGroup.buckets, /week|7d/i, b5h) ||
+          (activeGroup.bWeek && activeGroup.bWeek !== b5h ? activeGroup.bWeek : null) ||
+          (Array.isArray(activeGroup.buckets)
+            ? activeGroup.buckets.find((b) => b && b !== b5h && typeof b.remainingPct === 'number')
+            : null) ||
+          groups
+            .map((g) => findBucket(g.buckets, /week|7d/i, b5h))
+            .find(Boolean) ||
+          null
+        : null;
+      const quotaColor = (pct) => (pct <= 10 ? '#dc3c3d' : pct <= 30 ? '#fbb315' : '#257de0');
+      const pct5h =
+        b5h && typeof b5h.remainingPct === 'number'
+          ? b5h.remainingPct
+          : activeGroup && typeof activeGroup.effectiveRemainingPct === 'number'
+          ? activeGroup.effectiveRemainingPct
+          : 0;
+      const col5h = quotaColor(pct5h);
+      const r5h = fmtBucketReset(b5h, lang);
+      const hasWeek = Boolean(bWeek && typeof bWeek.remainingPct === 'number');
+      const pctWeek = hasWeek ? bWeek.remainingPct : 0;
+      const colWeek = hasWeek ? quotaColor(pctWeek) : '#64748b';
+      const rWeek = fmtBucketReset(bWeek, lang);
+      const weeklyTitle = ui.weeklyLabel || 'Weekly';
       tabBodyHtml = `
         <div class="ag-cs-ctx-sec-title">${escapeHtml(ui.quotaPoolsTitle || 'Model Quota Pools Remaining')}</div>
         ${
-          groups.length === 0
+          !activeGroup
             ? `<div class="ag-cs-ctx-empty-sm">${escapeHtml(ui.quotaLoading || 'Loading model quota status…')}</div>`
             : `<div class="ag-cs-ctx-quota-list">
-                ${groups
-                  .map((g) => {
-                    const qPct = typeof g.effectiveRemainingPct === 'number' ? g.effectiveRemainingPct : 0;
-                    const qCol = qPct <= 10 ? '#dc3c3d' : qPct <= 30 ? '#fbb315' : '#257de0';
-                    const isAct = activeQuota && activeQuota.groupName === g.groupName;
-                    const r5h = fmtBucketReset(g.b5h, lang);
-                    const rWeek = fmtBucketReset(g.bWeek, lang);
-                    return `
-                      <div class="ag-cs-ctx-quota-row${isAct ? ' is-active' : ''}">
-                        <div class="ag-cs-ctx-quota-top">
-                          <span><strong>${escapeHtml(g.groupName)}</strong>${isAct ? ` <em class="ag-cs-ctx-active-tag">${escapeHtml(ui.activeTag || 'Active')}</em>` : ''}</span>
-                          <span style="color:${qCol};font-weight:600">${escapeHtml(ui.remShort || 'Rem')} ${qPct.toFixed(1)}%</span>
-                        </div>
-                        <div class="ag-cs-ctx-quota-bar"><span style="width:${Math.max(0, Math.min(100, qPct)).toFixed(1)}%;background:${qCol}"></span></div>
-                        <div class="ag-cs-ctx-quota-sub">
-                          <span>${g.b5h && !g.b5h.disabled ? `5h: ${g.b5h.remainingPct.toFixed(1)}% (${escapeHtml(r5h || '—')})` : g.bWeek ? `${escapeHtml(ui.weeklyLabel || 'Weekly')}: ${g.bWeek.remainingPct.toFixed(1)}% (${escapeHtml(rWeek || '—')})` : ''}</span>
-                        </div>
-                      </div>
-                    `;
-                  })
-                  .join('')}
+                <div class="ag-cs-ctx-quota-row is-active">
+                  <div class="ag-cs-ctx-quota-top">
+                    <span><strong>${escapeHtml(activeGroup.groupName)}</strong> <em class="ag-cs-ctx-active-tag">5h</em></span>
+                    <span style="color:${col5h};font-weight:600">${escapeHtml(ui.remShort || 'Rem')} ${pct5h.toFixed(1)}%</span>
+                  </div>
+                  <div class="ag-cs-ctx-quota-bar"><span style="width:${Math.max(0, Math.min(100, pct5h)).toFixed(1)}%;background:${col5h}"></span></div>
+                  <div class="ag-cs-ctx-quota-sub">
+                    <span>5h: ${pct5h.toFixed(1)}% (${escapeHtml(r5h || '—')})</span>
+                  </div>
+                </div>
+                <div class="ag-cs-ctx-quota-row">
+                  <div class="ag-cs-ctx-quota-top">
+                    <span><strong>${escapeHtml(weeklyTitle)}</strong></span>
+                    <span style="color:${colWeek};font-weight:600">${hasWeek ? `${escapeHtml(ui.remShort || 'Rem')} ${pctWeek.toFixed(1)}%` : '—'}</span>
+                  </div>
+                  <div class="ag-cs-ctx-quota-bar"><span style="width:${Math.max(0, Math.min(100, pctWeek)).toFixed(1)}%;background:${colWeek}"></span></div>
+                  <div class="ag-cs-ctx-quota-sub">
+                    <span>${escapeHtml(weeklyTitle)}: ${hasWeek ? `${pctWeek.toFixed(1)}% (${escapeHtml(rWeek || '—')})` : '—'}</span>
+                  </div>
+                </div>
               </div>`
         }
       `;
