@@ -1233,7 +1233,7 @@
     clearTimeout(rippleMount.timer);
     if (rippleMount.rafId) cancelAnimationFrame(rippleMount.rafId);
     if (rippleMount.ro && typeof rippleMount.ro.disconnect === 'function') rippleMount.ro.disconnect();
-    if (rippleMount.root && typeof rippleMount.root.removeEventListener === 'function') {
+    if (rippleMount.onPress && rippleMount.root && typeof rippleMount.root.removeEventListener === 'function') {
       rippleMount.root.removeEventListener('pointerdown', rippleMount.onPress);
     }
     document.removeEventListener('visibilitychange', rippleMount.onVis);
@@ -1248,10 +1248,11 @@
 
   function syncRipple() {
     const home = cfg.homeRipple !== false && cfg.homeLayout !== 'off' ? document.querySelector('.agy-home') : null;
-    if (rippleMount && (rippleMount.root !== home || !rippleMount.canvas.isConnected)) {
+    const target = home || (cfg.chatRipple !== false ? document.querySelector('[data-testid="conversation-view"]') : null);
+    if (rippleMount && (rippleMount.root !== target || !rippleMount.canvas.isConnected)) {
       unmountRipple();
     }
-    if (!home || rippleMount) return;
+    if (!target || rippleMount) return;
 
     const host = document.createElement('div');
     host.className = 'ag-cs-ripple-host';
@@ -1260,10 +1261,16 @@
     canvas.className = 'ag-cs-ripple-canvas';
     canvas.setAttribute('aria-hidden', 'true');
     host.appendChild(canvas);
-    home.insertBefore(host, home.firstChild);
+    if (typeof target.insertBefore === 'function') {
+      target.insertBefore(host, target.firstChild || null);
+    } else if (typeof target.appendChild === 'function') {
+      target.appendChild(host);
+    } else {
+      return;
+    }
 
     const state = {
-      root: home,
+      root: target,
       host,
       canvas,
       width: -1,
@@ -1282,8 +1289,8 @@
     let drawnOnce = false;
 
     function layout() {
-      const w = home.clientWidth;
-      const h = home.clientHeight;
+      const w = target.clientWidth;
+      const h = target.clientHeight;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       if (w === state.width && h === state.height && dpr === state.dpr) return;
       state.width = w;
@@ -1308,7 +1315,7 @@
       canvas.style.height = `${rows * rippleCore.RIPPLE.cellHeight}px`;
       if (state.field) state.field.dispose();
       state.waves = rippleCore.createWaveField(cols, rows);
-      state.field = rippleCore.createGlyphField(canvas, cols, rows, state.waves);
+      state.field = typeof canvas.getContext === 'function' ? rippleCore.createGlyphField(canvas, cols, rows, state.waves) : null;
       drawnOnce = false;
     }
 
@@ -1346,16 +1353,18 @@
       else sleep(now);
     }
 
-    state.onPress = (ev) => {
-      if (ev.button !== 0 || motionReduced() || !state.waves) return;
-      const rect = canvas.getBoundingClientRect();
-      const col = Math.floor((ev.clientX - rect.left) / rippleCore.RIPPLE.cellWidth);
-      const row = Math.floor((ev.clientY - rect.top) / rippleCore.RIPPLE.cellHeight);
-      previous = performance.now();
-      state.waves.disturb(col, row);
-      wake();
-    };
-    home.addEventListener('pointerdown', state.onPress, { passive: true });
+    if (home) {
+      state.onPress = (ev) => {
+        if (ev.button !== 0 || motionReduced() || !state.waves) return;
+        const rect = canvas.getBoundingClientRect();
+        const col = Math.floor((ev.clientX - rect.left) / rippleCore.RIPPLE.cellWidth);
+        const row = Math.floor((ev.clientY - rect.top) / rippleCore.RIPPLE.cellHeight);
+        previous = performance.now();
+        state.waves.disturb(col, row);
+        wake();
+      };
+      target.addEventListener('pointerdown', state.onPress, { passive: true });
+    }
 
     state.onVis = () => {
       if (!document.hidden) {
@@ -1376,7 +1385,7 @@
         layout();
         wake();
       });
-      state.ro.observe(home);
+      state.ro.observe(target);
     }
     layout();
     state.refreshTheme = () => {
@@ -5135,6 +5144,15 @@
           [false, ui.offLabel || 'Off'],
         ],
       },
+      chatRipple: {
+        key: 'chatRipple',
+        title: ui.setChatRippleTitle || 'Chat Matrix Background',
+        desc: ui.setChatRippleDesc || 'Keep subtle character matrix background active during chat.',
+        opts: [
+          [true, ui.onLabel || 'On'],
+          [false, ui.offLabel || 'Off'],
+        ],
+      },
       inlineStats: {
         key: 'inlineStats',
         title: ui.setInlineStatsTitle || 'Inline Stats & Remaining Ring',
@@ -5218,7 +5236,7 @@
       {
         id: 'interaction',
         title: ui.grpInteraction || 'Slider, Caret & Mascot',
-        keys: ['effortSliderStyle', 'effortAccent', 'performanceBackdrop', 'smoothCaret', 'mascot', 'homeRipple'],
+        keys: ['effortSliderStyle', 'effortAccent', 'performanceBackdrop', 'smoothCaret', 'mascot', 'homeRipple', 'chatRipple'],
       },
       {
         id: 'telemetry',

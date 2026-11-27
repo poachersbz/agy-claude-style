@@ -222,6 +222,14 @@
       'Interactive character matrix ripple field on home view.',
       'ホーム背景クリックで文字グリッドの波紋アニメーションを再生します。',
     ],
+    setChatRippleTitle: ['对话字符矩阵背景', '對話字元矩陣背景', '對話字元矩陣背景', 'Chat Matrix Background', 'チャット文字マトリクス背景'],
+    setChatRippleDesc: [
+      '在已开启的对话背景中持续显示静态流动字符矩阵（无点击波纹动画）。',
+      '在已開啟的對話背景中持續顯示微動字元矩陣（無點擊波紋動畫）。',
+      '喺對話期間繼續喺背景顯示字元矩陣（唔會觸發點擊波紋動畫）。',
+      'Keep subtle character matrix background active during chat (no click waves).',
+      'チャット画面の背景に文字マトリクスを常時表示します（クリック波紋なし）。',
+    ],
     setInlineStatsTitle: ['对话内嵌统计与剩余用量环', '對話內嵌統計與剩餘用量環', '對話內嵌統計同剩餘用量環', 'Inline Stats & Remaining Ring', 'インライン統計＆残量リング'],
     setInlineStatsDesc: [
       '在对话底栏显示用量速率、缓存命中率与环形剩余容量占比。',

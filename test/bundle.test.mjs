@@ -440,7 +440,7 @@ test('inject expression mounts and REMOVE_EXPRESSION cleanly tears down on simul
     const settingKeys = new Set(
       appearancePanel.querySelectorAll('#ag-cs-settings-sec button').map((b) => b.getAttribute('data-ag-cs-key'))
     );
-    assert.equal(settingKeys.size, 20);
+    assert.equal(settingKeys.size, 21);
     for (const expectedKey of [
       'language',
       'homeLayout',
@@ -454,6 +454,7 @@ test('inject expression mounts and REMOVE_EXPRESSION cleanly tears down on simul
       'smoothCaret',
       'mascot',
       'homeRipple',
+      'chatRipple',
       'inlineStats',
       'ringMode',
       'turnBadges',
@@ -4331,6 +4332,15 @@ test('unmountRipple tolerates zero-size .agy-home (field=null) and copy honestly
     // Re-enable zero-size ripple, then REMOVE_EXPRESSION (destroy -> unmountRipple) must also not throw
     sandbox.window.__agClaudeStyle.refreshConfig({ ...cdp.DEFAULT_CONFIG, homeLayout: 'studio', homeRipple: true, ringMode: 'context' });
     assert.ok(home.querySelector('.ag-cs-ripple-host'));
+
+    // Removing .agy-home moves ripple into [data-testid="conversation-view"] when chatRipple is enabled, and removing it turns it off cleanly
+    home.remove();
+    sandbox.window.__agClaudeStyle.refreshConfig({ ...cdp.DEFAULT_CONFIG, homeLayout: 'studio', homeRipple: true, chatRipple: true, ringMode: 'context' });
+    assert.ok(convView.querySelector('.ag-cs-ripple-host'));
+    sandbox.window.__agClaudeStyle.refreshConfig({ ...cdp.DEFAULT_CONFIG, homeLayout: 'studio', homeRipple: true, chatRipple: false, ringMode: 'context' });
+    assert.equal(convView.querySelector('.ag-cs-ripple-host'), null);
+    sandbox.window.__agClaudeStyle.refreshConfig({ ...cdp.DEFAULT_CONFIG, homeLayout: 'studio', homeRipple: true, chatRipple: true, ringMode: 'context' });
+    assert.ok(convView.querySelector('.ag-cs-ripple-host'));
 
     // 2. Statistics remain available without pricing UI.
     const ringBtn = footer.querySelector('.ag-cs-context-ring');

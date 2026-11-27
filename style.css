@@ -486,8 +486,9 @@ html[data-ag-cs-style] [data-testid="title-menu-bar"] button {
   border-radius: 8px !important;
 }
 
-/* ── 3. Interactive Home ASCII Matrix Ripple Field ──────────────────────── */
-html[data-ag-cs-style] .agy-home {
+/* ── 3. Interactive Home & Chat ASCII Matrix Ripple Field ───────────────── */
+html[data-ag-cs-style] .agy-home,
+html[data-ag-cs-style] [data-testid="conversation-view"]:has(> .ag-cs-ripple-host) {
   position: relative !important;
   isolation: isolate !important;
   background: transparent !important;
@@ -514,7 +515,8 @@ html[data-ag-cs-style] .ag-cs-ripple-canvas {
   pointer-events: none;
 }
 
-html[data-ag-cs-style] .agy-home > :not(.ag-cs-ripple-host) {
+html[data-ag-cs-style] .agy-home > :not(.ag-cs-ripple-host),
+html[data-ag-cs-style] [data-testid="conversation-view"]:has(> .ag-cs-ripple-host) > :not(.ag-cs-ripple-host):not(.absolute) {
   position: relative;
   z-index: 1;
 }
