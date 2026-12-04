@@ -4793,6 +4793,7 @@
         card
           .querySelectorAll('.ag-cs-inline-stats, .ag-cs-context-ring, .ag-cs-hud-top-bar, .ag-cs-hud-bottom-bar, .ag-cs-hud-rim-progress, .ag-cs-hud-footer-chip')
           .forEach((n) => n.remove());
+        cleanupNativeContextTrigger(card);
         continue;
       }
 
@@ -4849,6 +4850,88 @@
     syncSmoothCaret(false);
   }
 
+  function cleanupNativeContextTrigger(root) {
+    if (!root || typeof root.querySelectorAll !== 'function') return;
+    root.querySelectorAll('.ag-cs-native-ring-face').forEach((n) => n.remove());
+    root.querySelectorAll('[data-ag-cs-native-ctx-trigger]').forEach((el) => {
+      el.removeAttribute('data-ag-cs-native-ctx-trigger');
+      el.removeAttribute('data-ag-cs-ring-key');
+      el.removeAttribute('data-ring-mode');
+      el.removeAttribute('data-ctx-low');
+    });
+    root.querySelectorAll('[data-ag-cs-native-ctx-wrap]').forEach((el) => {
+      el.removeAttribute('data-ag-cs-native-ctx-wrap');
+    });
+  }
+
+  function findNativeContextTrigger(footer) {
+    if (!footer || typeof footer.querySelectorAll !== 'function') return null;
+    const existing = footer.querySelector('[data-ag-cs-native-ctx-trigger="1"]');
+    if (existing && existing.isConnected) return existing;
+
+    const buttons = Array.from(footer.querySelectorAll('button, [role="button"]'));
+    let structuralCandidate = null;
+    for (const btn of buttons) {
+      if (
+        btn.classList?.contains('ag-cs-context-ring') ||
+        btn.classList?.contains('ag-cs-inline-stats') ||
+        btn.closest?.('.ag-cs-context-ring, .ag-cs-inline-stats')
+      ) {
+        continue;
+      }
+      const testId = (btn.getAttribute?.('data-testid') || '').toLowerCase();
+      const tooltipId = (btn.getAttribute?.('data-tooltip-id') || '').toLowerCase();
+      const ariaLabel = (btn.getAttribute?.('aria-label') || '').toLowerCase();
+      const title = (btn.getAttribute?.('title') || '').toLowerCase();
+      const hasPopup = (btn.getAttribute?.('aria-haspopup') || '').toLowerCase();
+
+      if (
+        testId === 'permissions-selector-trigger' ||
+        testId === 'model-selector-trigger' ||
+        testId === 'voice-live-pill' ||
+        testId === 'voice-start-button' ||
+        tooltipId === 'input-send-button-record-tooltip' ||
+        hasPopup === 'menu'
+      ) {
+        continue;
+      }
+
+      const meta = `${testId} ${tooltipId} ${ariaLabel} ${title}`;
+      if (/\b(context|usage|quota|token)\b/i.test(meta) && !/add\s*context|attach/i.test(meta)) {
+        return btn;
+      }
+
+      if (!structuralCandidate) {
+        const nativeCircles = Array.from(btn.querySelectorAll('svg circle')).filter(
+          (c) => !c.closest?.('.ag-cs-native-ring-face')
+        );
+        const hasRingStroke = nativeCircles.some(
+          (c) => c.hasAttribute?.('stroke-dasharray') || c.hasAttribute?.('stroke-dashoffset')
+        );
+        const rawText = (btn.textContent || '').trim();
+        if ((nativeCircles.length >= 2 || hasRingStroke) && rawText.length <= 12) {
+          structuralCandidate = btn;
+        }
+      }
+    }
+    return structuralCandidate;
+  }
+
+  function markNativeContextWrappers(footer, nativeBtn) {
+    let p = nativeBtn?.parentElement;
+    while (p && p !== footer) {
+      const hasVoice = Boolean(
+        p.querySelector?.('[data-testid="voice-live-pill"], [data-testid="voice-start-button"]')
+      );
+      if (!hasVoice) {
+        if (p.getAttribute('data-ag-cs-native-ctx-wrap') !== '1') {
+          p.setAttribute('data-ag-cs-native-ctx-wrap', '1');
+        }
+      }
+      p = p.parentElement;
+    }
+  }
+
   function updateFooterWidgets(card, footer, data) {
     const lang = getLang();
     const ui = uiText(lang);
@@ -4856,6 +4939,7 @@
     card._agCsLastData = d;
     let statsBtn = footer.querySelector('.ag-cs-inline-stats');
     let ringBtn = footer.querySelector('.ag-cs-context-ring');
+    const nativeRingBtn = findNativeContextTrigger(footer);
 
     // Bottom-right circular ring displays REMAINING capacity percentage (usageCore.computeRingTelemetry)
     const { ring, draftEst } = getRingTelemetryForCard(card, d);
@@ -4884,8 +4968,21 @@
         sp.className = cls;
         statsBtn.appendChild(sp);
       }
+      let nativeWasOpenOnDown = false;
+      statsBtn.addEventListener('pointerdown', () => {
+        const nt = findNativeContextTrigger(footer);
+        nativeWasOpenOnDown = Boolean(
+          nt && (nt.getAttribute('aria-expanded') === 'true' || nt.getAttribute('data-state') === 'open')
+        );
+      });
       statsBtn.addEventListener('click', (ev) => {
         ev.stopPropagation();
+        const nt = findNativeContextTrigger(footer);
+        if (nt) {
+          if (!nativeWasOpenOnDown) nt.click();
+          nativeWasOpenOnDown = false;
+          return;
+        }
         openContextPopover(statsBtn, resolveCardConvoData(card, d), 'breakdown');
       });
       footer.appendChild(statsBtn);
@@ -4927,6 +5024,44 @@
         : '';
     const ringKey = `${ring.mode}|${lowCtxRingAttr}|${pctRound}|${dash}|${color}|${ringTitle}`;
 
+    if (nativeRingBtn) {
+      if (ringBtn) {
+        ringBtn.remove();
+        ringBtn = null;
+      }
+      if (nativeRingBtn.getAttribute('data-ag-cs-native-ctx-trigger') !== '1') {
+        nativeRingBtn.setAttribute('data-ag-cs-native-ctx-trigger', '1');
+      }
+      nativeRingBtn.setAttribute('data-ag-no-i18n', '');
+      markNativeContextWrappers(footer, nativeRingBtn);
+
+      let face = nativeRingBtn.querySelector('.ag-cs-native-ring-face');
+      if (!face) {
+        face = document.createElement('span');
+        face.className = 'ag-cs-native-ring-face';
+        face.setAttribute('aria-hidden', 'true');
+        face.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="${r}" fill="none" stroke="var(--ag-cs-heat-empty)" stroke-width="2.2"/><circle class="ag-cs-ring-fill" cx="8" cy="8" r="${r}" fill="none" stroke="${color}" stroke-width="2.2" stroke-dasharray="${dash} ${circ.toFixed(2)}" stroke-linecap="round"/></svg><span>${pctRound}%</span>`;
+        nativeRingBtn.appendChild(face);
+        nativeRingBtn.setAttribute('data-ag-cs-ring-key', ringKey);
+        nativeRingBtn.setAttribute('data-ring-mode', ring.mode);
+        if (lowCtxRingAttr) nativeRingBtn.setAttribute('data-ctx-low', lowCtxRingAttr);
+        else nativeRingBtn.removeAttribute('data-ctx-low');
+      } else if (nativeRingBtn.getAttribute('data-ag-cs-ring-key') !== ringKey) {
+        nativeRingBtn.setAttribute('data-ag-cs-ring-key', ringKey);
+        nativeRingBtn.setAttribute('data-ring-mode', ring.mode);
+        if (lowCtxRingAttr) nativeRingBtn.setAttribute('data-ctx-low', lowCtxRingAttr);
+        else nativeRingBtn.removeAttribute('data-ctx-low');
+        const fillCircle = face.querySelector('.ag-cs-ring-fill');
+        const pctSpan = face.querySelector('span');
+        if (fillCircle) {
+          fillCircle.setAttribute('stroke', color);
+          fillCircle.setAttribute('stroke-dasharray', `${dash} ${circ.toFixed(2)}`);
+        }
+        if (pctSpan) pctSpan.textContent = `${pctRound}%`;
+      }
+      return;
+    }
+
     if (!ringBtn) {
       ringBtn = document.createElement('button');
       ringBtn.type = 'button';
@@ -4938,6 +5073,11 @@
       ringBtn.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="${r}" fill="none" stroke="var(--ag-cs-heat-empty)" stroke-width="2.2"/><circle class="ag-cs-ring-fill" cx="8" cy="8" r="${r}" fill="none" stroke="${color}" stroke-width="2.2" stroke-dasharray="${dash} ${circ.toFixed(2)}" stroke-linecap="round"/></svg><span>${pctRound}%</span>`;
       ringBtn.addEventListener('click', (ev) => {
         ev.stopPropagation();
+        const nt = findNativeContextTrigger(footer);
+        if (nt) {
+          nt.click();
+          return;
+        }
         const targetTab = cfg.ringMode === 'quota' ? 'quotas' : 'breakdown';
         openContextPopover(ringBtn, resolveCardConvoData(card, d), targetTab);
       });
@@ -5910,6 +6050,7 @@
           '.ag-cs-inline-stats, .ag-cs-context-ring, .ag-cs-hud-top-bar, .ag-cs-hud-bottom-bar, .ag-cs-hud-rim-progress, .ag-cs-hud-footer-chip, .ag-cs-perf-backdrop, #' + SETTINGS_SEC_ID
         )
         .forEach((el) => el.remove());
+      cleanupNativeContextTrigger(document);
       const html = document.documentElement;
       if (html) {
         for (const attr of [

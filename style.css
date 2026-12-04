@@ -1184,8 +1184,8 @@ html[data-ag-cs-style][data-ag-cs-composer="on"] .agy-composer-footer > div:nth-
 }
 
 /* Any environment / agent selector inside footer */
-html[data-ag-cs-style][data-ag-cs-composer="on"] .agy-composer-footer > div:nth-child(1) > div.flex > button,
-html[data-ag-cs-style][data-ag-cs-composer="on"] .agy-composer-footer > div:nth-child(1) > div.flex > div:not(.flex) {
+html[data-ag-cs-style][data-ag-cs-composer="on"] .agy-composer-footer > div:nth-child(1) > div.flex > button:not([data-ag-cs-native-ctx-trigger="1"]),
+html[data-ag-cs-style][data-ag-cs-composer="on"] .agy-composer-footer > div:nth-child(1) > div.flex > div:not(.flex):not([data-ag-cs-native-ctx-wrap="1"]) {
   order: 3 !important;
 }
 
@@ -1348,6 +1348,63 @@ html[data-ag-cs-style] [data-ag-cs-effort="extra"] { color: var(--ag-cs-effort-x
   box-shadow: 0 0 0 1px rgba(220, 60, 61, 0.35);
 }
 
+/* Native Antigravity context/usage trigger relocated to far-right ring slot (order: 7) */
+html[data-ag-cs-style][data-ag-cs-composer="on"] .agy-composer-footer [data-ag-cs-native-ctx-wrap="1"] {
+  display: contents !important;
+}
+html[data-ag-cs-style][data-ag-cs-composer="on"] .agy-composer-footer [data-ag-cs-native-ctx-trigger="1"] {
+  order: 7 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: 26px !important;
+  padding: 0 6px !important;
+  margin: 0 !important;
+  border-radius: 6px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--secondary-foreground) !important;
+  font-size: 0 !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+  transition: background-color 120ms ease, color 120ms ease !important;
+}
+html[data-ag-cs-style][data-ag-cs-composer="on"] .agy-composer-footer [data-ag-cs-native-ctx-trigger="1"] > :not(.ag-cs-native-ring-face) {
+  display: none !important;
+}
+html[data-ag-cs-style][data-ag-cs-composer="on"] .agy-composer-footer [data-ag-cs-native-ctx-trigger="1"]:hover {
+  background: var(--ag-cs-hover-wash) !important;
+  color: var(--foreground) !important;
+}
+html[data-ag-cs-style][data-ag-cs-composer="on"] .agy-composer-footer [data-ag-cs-native-ctx-trigger="1"][data-ctx-low="warn"] {
+  background: rgba(251, 179, 21, 0.14) !important;
+  color: #fbb315 !important;
+}
+html[data-ag-cs-style][data-ag-cs-composer="on"] .agy-composer-footer [data-ag-cs-native-ctx-trigger="1"][data-ctx-low="danger"] {
+  background: rgba(220, 60, 61, 0.16) !important;
+  color: #f87171 !important;
+  box-shadow: 0 0 0 1px rgba(220, 60, 61, 0.35) !important;
+}
+.ag-cs-native-ring-face {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: inherit;
+  pointer-events: none;
+}
+.ag-cs-native-ring-face svg {
+  width: 14px;
+  height: 14px;
+  transform: rotate(-90deg);
+}
+
 /* Progressive narrow-footer collapse ladder via Antigravity's @container/input-footer */
 @container input-footer (max-width: 630px) {
   .ag-cs-stat-cache { display: none; }
@@ -1362,7 +1419,8 @@ html[data-ag-cs-style] [data-ag-cs-effort="extra"] { color: var(--ag-cs-effort-x
   .ag-cs-inline-stats { display: none; }
 }
 @container input-footer (max-width: 340px) {
-  .ag-cs-context-ring > span { display: none; }
+  .ag-cs-context-ring > span,
+  .ag-cs-native-ring-face > span { display: none; }
 }
 
 /* ── 6. Pixel Crab Mascot (Clawd on Composer Top-Right Edge) ────────────── */
